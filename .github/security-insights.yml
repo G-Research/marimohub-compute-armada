@@ -9,7 +9,7 @@ project:
   administrators:
     - name: Florian Verdonck
       affiliation: G-Research
-      email: florian@nojaf.com
+      email: florian@gr-oss.com
       social: https://github.com/nojaf
       primary: true
   repositories:
@@ -30,7 +30,7 @@ repository:
   core-team:
     - name:        Florian Verdonck
       affiliation: G-Research
-      email:       florian@nojaf.com
+      email:       florian@gr-oss.com
       social:      https://github.com/nojaf
       primary:     true
   license:
