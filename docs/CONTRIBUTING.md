@@ -117,12 +117,24 @@ agent image is always built for the node.
 ### 1. Bring up Armada
 
 ```bash
+mise run armada:up
+```
+
+That runs `dev/armada-up.sh`, which clones armada-operator to
+`~/Projects/armada-operator` (or `$ARMADA_OPERATOR`) if it is not there and runs its
+`make kind-all`. If the cluster already exists, it starts its containers and checks
+that Armada in them is healthy. "Up" containers can hold a broken Armada: after
+a restart, Pulsar's bookie can crash loop with `InvalidCookieException`, and the scheduler
+and server go down with it. The script then prints the failing pods, and the fix is
+`mise run armada:down` followed by `mise run armada:up`. By hand, the same is:
+
+```bash
 git clone https://github.com/armadaproject/armada-operator
 cd armada-operator
 make kind-all
 ```
 
-That creates the `armada` kind cluster, installs everything, writes
+`make kind-all` creates the `armada` kind cluster, installs everything, writes
 `~/.armadactl.yaml` and downloads `armadactl` to `./bin/app/armadactl`. It pulls
 several GB the first time. The quickstart pins nothing: every Armada image is
 `latest`, which today serves the same API as the release in `.armada-version`, but the
@@ -362,10 +374,10 @@ kubectl get pods -n default                  # kernel pods
 docker logs -f marimohub-armada              # marimohub, including adapter errors
 ```
 
-Lookout UI: <http://localhost:30000>. To tear down, `./dev/shutdown.sh` removes the
-marimohub container and deletes the kind cluster; `./dev/shutdown.sh --purge` also drops the
-data volume, the dev images, `dev/tls`, and the binary and data of `run-native.sh`
-(`dev/bin`, `dev/data`).
+Lookout UI: <http://localhost:30000>. To tear down, `mise run armada:down` (or
+`./dev/shutdown.sh`) removes the marimohub container and deletes the kind cluster;
+`./dev/shutdown.sh --purge` also drops the data volume, the dev images, `dev/tls`, and the
+binary and data of `run-native.sh` (`dev/bin`, `dev/data`).
 
 ## Releasing
 

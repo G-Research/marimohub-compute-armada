@@ -205,8 +205,13 @@ describe('ARMADA_POD_LABELS and ARMADA_POD_ANNOTATIONS', () => {
 		}
 	});
 
-	it("reject Armada's keys and the sandbox mark", () => {
-		for (const key of ['armada_queue_id', 'armadaproject.io/failFast', 'marimohub/sandbox']) {
+	it("reject Armada's keys, the sandbox mark and the compute profile annotation", () => {
+		for (const key of [
+			'armada_queue_id',
+			'armadaproject.io/failFast',
+			'marimohub/sandbox',
+			'hub.marimo.io/compute-profile',
+		]) {
 			const tags: string = JSON.stringify({ [key]: 'x' });
 			expect(() => readConfig({ ...baseEnv, ARMADA_POD_LABELS: tags })).toThrow('reserved');
 			expect(() => readConfig({ ...baseEnv, ARMADA_POD_ANNOTATIONS: tags })).toThrow('reserved');
