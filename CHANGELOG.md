@@ -9,6 +9,8 @@ heading merged to main is released: see
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-04
+
 ### Added
 
 - On marimohub 0.7.3 and later, each kernel job and its pod carry the name of the compute
@@ -16,11 +18,13 @@ heading merged to main is released: see
   is the key marimohub's own Kubernetes adapter uses, so resource use can be grouped by
   profile across both adapters, and Lookout can filter jobs on it. The key is now reserved:
   `ARMADA_POD_ANNOTATIONS` and `ARMADA_POD_LABELS` refuse it.
+  ([#33](https://github.com/G-Research/marimohub-compute-armada/pull/33))
 
 ### Changed
 
 - The Docker image builds on marimohub 0.7.3, and the dev loop runs the matching kernel
   image, with marimo 0.26.0. The adapter still loads on marimohub 0.7.1.
+  ([#33](https://github.com/G-Research/marimohub-compute-armada/pull/33))
 
 ## [0.5.0] - 2026-11-25
 
