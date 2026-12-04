@@ -12,3 +12,16 @@ node = "24"
 go = "1.26"
 # `bun run agent:lint` and `bun run fmt`. Must match the version in ci.yml.
 golangci-lint = "2.13.2"
+# `mise run armada:up` only: armada-operator's `make kind-all` calls both. Kind
+# itself it installs under its own bin/.
+helm = "4"
+kubectl = "1.37"
+
+# The local Armada the dev loop runs against (docs/CONTRIBUTING.md).
+[tasks."armada:up"]
+description = "Create the armada kind cluster, or check the one that exists is healthy"
+run = "dev/armada-up.sh"
+
+[tasks."armada:down"]
+description = "Stop the dev marimohub container and delete the armada kind cluster"
+run = "dev/shutdown.sh"
