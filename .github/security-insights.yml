@@ -1,0 +1,43 @@
+header:
+  schema-version: 2.2.0
+  last-updated: '2025-12-03'
+  last-reviewed: '2025-12-03'
+  url: https://github.com/G-Research/marimohub-compute-armada/tree/main/.github/security-insights.yml
+
+project:
+  name: marimohub-compute-armada
+  administrators:
+    - name: Florian Verdonck
+      affiliation: G-Research
+      email: florian@gr-oss.com
+      social: https://github.com/nojaf
+      primary: true
+  repositories:
+    - name: marimohub-compute-armada
+      url: https://github.com/G-Research/marimohub-compute-armada
+      comment: |
+        marimohub-compute-armada is the core repo for the marimohub-compute-armada project.
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    policy: https://github.com/G-Research/marimohub-compute-armada/blob/main/SECURITY.md
+
+repository:
+  url: https://github.com/G-Research/marimohub-compute-armada
+  status: active
+  accepts-change-request: true
+  accepts-automated-change-request: false
+  core-team:
+    - name:        Florian Verdonck
+      affiliation: G-Research
+      email:       florian@gr-oss.com
+      social:      https://github.com/nojaf
+      primary:     true
+  license:
+    url: https://github.com/G-Research/marimohub-compute-armada/blob/main/LICENSE
+    expression: Apache-2.0
+  security:
+    assessments:
+      self:
+        comment: |
+          Self assessment has not yet been completed.
