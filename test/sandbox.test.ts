@@ -92,6 +92,8 @@ function scriptOf(call: ExecCall | undefined): string {
 interface Recorded {
 	calls: ExecCall[];
 	submitted: string[];
+	/** The compute profile name passed with each submit. */
+	profiles: (string | undefined)[];
 	/** The queue of every lookup of an existing job. */
 	found: string[];
 	/** The job id of every check whether a job has finished. */
@@ -141,12 +143,15 @@ function stubSandbox(
 		stages?: string[];
 		/** marimohub's startup progress hook. */
 		onProgress?: (progress: SandboxStartupProgress) => void;
+		/** The compute profile marimohub names at create. */
+		computeProfile?: string;
 	} = {},
 ): Recorded & { sandbox: ArmadaSandbox } {
 	const settings: ArmadaConfig = readConfig({ ...baseEnv, ...options.env });
 	const recorded: Recorded = {
 		calls: [],
 		submitted: [],
+		profiles: [],
 		found: [],
 		stateChecks: [],
 		runningWaits: 0,
@@ -164,8 +169,9 @@ function stubSandbox(
 	};
 	// oxlint-disable-next-line no-unsafe-type-assertion -- a stub of a class with private fields; structural typing cannot satisfy it
 	const armada: ArmadaClient = {
-		submit: async (_id: string, spec: V1PodSpec, queue: string) => {
+		submit: async (_id: string, spec: V1PodSpec, queue: string, computeProfile?: string) => {
 			recorded.submitted.push(queue);
+			recorded.profiles.push(computeProfile);
 			recorded.tokenHashes.push(
 				spec.containers
 					.flatMap((container: V1Container): V1EnvVar[] => container.env ?? [])
@@ -267,11 +273,16 @@ function stubSandbox(
 			options.queues ?? new QueueDirectory(settings, undefined),
 			options.placements ?? new Map(),
 			(message: string): Error => new NotFoundError(message),
-			options.owner === undefined && options.onProgress === undefined
+			options.owner === undefined &&
+				options.onProgress === undefined &&
+				options.computeProfile === undefined
 				? undefined
 				: {
 						...(options.owner === undefined ? {} : { owner: options.owner }),
 						...(options.onProgress === undefined ? {} : { onProgress: options.onProgress }),
+						...(options.computeProfile === undefined
+							? {}
+							: { computeProfile: options.computeProfile }),
 					},
 			options.attachOnly ?? false,
 		),
@@ -376,6 +387,24 @@ describe('startup progress', () => {
 		await sandbox.ready();
 
 		expect(reported).toEqual([]);
+	});
+});
+
+describe('compute profile', () => {
+	it('passes the profile marimohub names on to the submit', async () => {
+		const named: Recorded & { sandbox: ArmadaSandbox } = stubSandbox(ok, {
+			computeProfile: 'gpu-large',
+		});
+		await named.sandbox.ready();
+
+		expect(named.profiles).toEqual(['gpu-large']);
+	});
+
+	it('passes none when marimohub names none, as before 0.7.3', async () => {
+		const unnamed: Recorded & { sandbox: ArmadaSandbox } = stubSandbox();
+		await unnamed.sandbox.ready();
+
+		expect(unnamed.profiles).toEqual([undefined]);
 	});
 });
 

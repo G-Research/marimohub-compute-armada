@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { SANDBOX_MARK } from './armada.js';
+import { COMPUTE_PROFILE_ANNOTATION, SANDBOX_MARK } from './armada.js';
 import type { ArmadaAuth } from './auth.js';
 import { RESERVED_NAMES } from './podspec.js';
 import { loadPodTemplateFile } from './podtemplate.js';
@@ -505,10 +505,16 @@ function isQualifiedName(key: string): boolean {
  * Keys an operator may not set. Armada stamps `armada_*` labels and annotations
  * on every pod over whatever the job carries, and `armadaproject.io/` is where
  * its scheduling switches live (`failFast`, gangs), which a tag must not flip.
- * `marimohub/sandbox` is what `listActive` recognises our jobs by.
+ * `marimohub/sandbox` is what `listActive` recognises our jobs by, and the
+ * compute profile annotation is marimohub's to fill.
  */
 function isReservedKey(key: string): boolean {
-	return key.startsWith('armada_') || key.startsWith('armadaproject.io/') || key === SANDBOX_MARK;
+	return (
+		key.startsWith('armada_') ||
+		key.startsWith('armadaproject.io/') ||
+		key === SANDBOX_MARK ||
+		key === COMPUTE_PROFILE_ANNOTATION
+	);
 }
 
 /**

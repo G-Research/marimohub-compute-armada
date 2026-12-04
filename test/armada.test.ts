@@ -164,6 +164,37 @@ describe('submit', () => {
 		});
 	});
 
+	it('records the compute profile marimohub names, under the annotation its kubernetes adapter uses', async () => {
+		stubFetch(Response.json({ jobResponseItems: [{ jobId: 'job-1' }] }));
+
+		await new ArmadaClient(config).submit(
+			'sandbox-7',
+			buildPodSpec(config, agent),
+			'marimohub',
+			'gpu-large',
+		);
+
+		expect(calls[0]?.body).toMatchObject({
+			jobRequestItems: [{ annotations: { 'hub.marimo.io/compute-profile': 'gpu-large' } }],
+		});
+	});
+
+	it('carries no compute profile annotation when marimohub names none', async () => {
+		stubFetch((): Response => Response.json({ jobResponseItems: [{ jobId: 'job-1' }] }));
+
+		await new ArmadaClient(config).submit('sandbox-7', buildPodSpec(config, agent), 'marimohub');
+		await new ArmadaClient(config).submit(
+			'sandbox-8',
+			buildPodSpec(config, agent),
+			'marimohub',
+			'',
+		);
+
+		expect(JSON.stringify(calls.map((call: Call): unknown => call.body))).not.toContain(
+			'compute-profile',
+		);
+	});
+
 	it('carries no labels unless told to', async () => {
 		stubFetch(Response.json({ jobResponseItems: [{ jobId: 'job-1' }] }));
 

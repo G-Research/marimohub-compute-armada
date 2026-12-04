@@ -351,6 +351,7 @@ export class ArmadaSandbox implements SandboxInstance {
 			this.id,
 			buildPodSpec(this.config, { tokenSha256 }, this.options),
 			await this.queue(),
+			this.options?.computeProfile,
 		);
 		// The queue is where a job now is, no longer the owner map's guess.
 		this.queues.remember(this.id, job.queue);

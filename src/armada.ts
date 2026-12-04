@@ -212,6 +212,14 @@ const DEFAULT_STATUS_TIMEOUT_MS = 5 * 1000;
  */
 export const SANDBOX_MARK = 'marimohub/sandbox';
 
+/**
+ * Annotation naming the compute profile a sandbox's resources came from, so
+ * usage can be grouped by profile. The key is the one marimohub's kubernetes
+ * adapter writes on its pods (marimo-team/marimohub#770), so one query covers
+ * pods from either adapter. Only marimohub 0.7.3 and later passes the name.
+ */
+export const COMPUTE_PROFILE_ANNOTATION = 'hub.marimo.io/compute-profile';
+
 /** Lookout job states meaning "this sandbox is alive or on its way". */
 const ACTIVE_JOB_STATES: string[] = ['QUEUED', 'LEASED', 'PENDING', 'RUNNING'];
 
@@ -288,7 +296,12 @@ export class ArmadaClient {
 	 * The queue is the caller's choice (`src/queues.ts`) and travels with the
 	 * returned job, since every later call is addressed by it.
 	 */
-	async submit(sandboxId: SandboxId, podSpec: V1PodSpec, queue: string): Promise<SubmittedJob> {
+	async submit(
+		sandboxId: SandboxId,
+		podSpec: V1PodSpec,
+		queue: string,
+		computeProfile?: string,
+	): Promise<SubmittedJob> {
 		const ports: number[] = exposedPorts(podSpec);
 		const expose: Exposure = this.config.expose;
 		// Either way the executor reports one address per port in the same event.
@@ -334,6 +347,9 @@ export class ArmadaClient {
 						...this.config.podAnnotations,
 						'armadaproject.io/failFast': 'true',
 						[SANDBOX_MARK]: this.config.queue,
+						...(computeProfile === undefined || computeProfile === ''
+							? {}
+							: { [COMPUTE_PROFILE_ANNOTATION]: computeProfile }),
 					},
 					...exposure,
 				},

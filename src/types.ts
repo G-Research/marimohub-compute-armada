@@ -5,9 +5,10 @@
  * `packages/core/src/ports/sandbox.ts` and `ports/externalAdapter.ts` at
  * marimohub v0.4.2 (d58bb8a, 2026-09-12; both files are unchanged since `main`
  * 2495463, the earlier transcription point), plus members added since, up to
- * marimohub 0.7.2. The adapter needs 0.7.1 (`errors.notFound`); 0.7.2 adds
- * `onProgress`, which it uses when present. Branded ids
- * (`ProjectId`, `UserId`, `Millis`) are plain `string` and `number` here.
+ * marimohub 0.7.3. The adapter needs 0.7.1 (`errors.notFound`); 0.7.2 adds
+ * `onProgress` and 0.7.3 adds `computeProfile`, and it uses both when present.
+ * Branded ids (`ProjectId`, `UserId`, `Millis`) are plain `string` and
+ * `number` here.
  * `BoundedReadOptions` and `readFileBounded` come from `main` f4e5ef8
  * (2026-09-23): from that commit on, marimohub captures nothing from a
  * sandbox whose adapter lacks the method.
@@ -223,6 +224,11 @@ export interface CreateSandboxOptions {
 	reuse?: boolean;
 	image?: string;
 	resources?: ComputeResources;
+	/**
+	 * Name of the compute profile `resources` came from, for diagnostics. From
+	 * marimohub 0.7.3 (marimo-team/marimohub#770); an older marimohub never sets it.
+	 */
+	computeProfile?: string;
 	userHome?: SandboxUserHome;
 	/**
 	 * The control plane's idle deadline for the session, for a provider that can

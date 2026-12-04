@@ -309,8 +309,8 @@ JSON objects of fixed labels and annotations for every kernel pod, for cost allo
 admission policies or `kubectl -l`. Armada copies them onto the pod; the pod's Service and
 Ingress do not get them. Armada does not check them at submit, so the adapter applies
 Kubernetes' rules at startup: an invalid key or label value stops startup. Keys starting
-with `armada_` or `armadaproject.io/`, and `marimohub/sandbox`, are reserved. Both are
-public in Lookout.
+with `armada_` or `armadaproject.io/` are reserved, and so are `marimohub/sandbox` and
+`hub.marimo.io/compute-profile`. Both are public in Lookout.
 
 ```bash
 ARMADA_POD_LABELS='{"team": "quant", "example.com/cost-center": "cc-1234"}'
@@ -533,6 +533,7 @@ What the adapter fixes:
 | --------------------------------------- | ------------------------------------------------------------------------- |
 | Job set id, client id, external job URI | The sandbox id                                                            |
 | Annotations                             | `armadaproject.io/failFast: "true"`, `marimohub/sandbox` set to the queue |
+| Compute profile annotation              | `hub.marimo.io/compute-profile`, the profile's name, from marimohub 0.7.3 |
 | One pod environment variable            | `MH_AGENT_TOKEN_SHA256`, the SHA-256 of the agent token, never the token  |
 | Pod lifecycle                           | Restart policy `Never`, a 30s grace period                                |
 | Agent install                           | The `mh-agent` volume and the init container that copies the agent in     |
