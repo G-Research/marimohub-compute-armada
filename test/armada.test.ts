@@ -849,6 +849,96 @@ describe('cancel', () => {
 	});
 });
 
+describe('hasLiveJob', () => {
+	it('reads the job set from the event stream, without watching', async () => {
+		stubFetch(eventStream({ result: { id: '1', message: { running: { jobId: 'job-1' } } } }));
+
+		expect(await new ArmadaClient(config).hasLiveJob('sb-one', 'team-a')).toBe(true);
+		expect(calls[0]?.url).toBe('http://armada.example.com/v1/job-set/team-a/sb-one');
+		expect(calls[0]?.body).toEqual({
+			queue: 'team-a',
+			id: 'sb-one',
+			watch: false,
+			errorIfMissing: false,
+		});
+	});
+
+	it('has none once every job ended, or when the set holds no events', async () => {
+		const client: ArmadaClient = new ArmadaClient(config);
+		stubFetch(
+			eventStream(
+				{ result: { id: '1', message: { running: { jobId: 'job-1' } } } },
+				{ result: { id: '2', message: { cancelled: { jobId: 'job-1' } } } },
+			),
+		);
+		expect(await client.hasLiveJob('sb-one', 'team-a')).toBe(false);
+
+		stubFetch(eventStream());
+		expect(await client.hasLiveJob('sb-one', 'team-a')).toBe(false);
+	});
+
+	it('rejects when the stream reports an error, as the answer is not known', async () => {
+		stubFetch(eventStream({ error: { message: 'redis down' } }));
+
+		expect(await rejection(new ArmadaClient(config).hasLiveJob('sb-one', 'team-a'))).toContain(
+			'redis down',
+		);
+	});
+});
+
+describe('listsLiveJob', () => {
+	it('reads the status lookup, and counts only a job that has not finished', async () => {
+		const client: ArmadaClient = new ArmadaClient(config);
+		// States arrive as the enum's numbers: 2 is RUNNING, 9 CANCELLED.
+		stubFetch(Response.json({ jobStates: { 'job-1': 9, 'job-2': 2 } }));
+		expect(await client.listsLiveJob('sb-one', 'team-a')).toBe(true);
+		expect(calls[0]?.url).toBe('http://armada.example.com/v1/job/statusUsingExternalJobUri');
+
+		stubFetch(Response.json({ jobStates: { 'job-1': 9 } }));
+		expect(await client.listsLiveJob('sb-one', 'team-a')).toBe(false);
+
+		stubFetch(Response.json({}));
+		expect(await client.listsLiveJob('sb-one', 'team-a')).toBe(false);
+	});
+});
+
+describe('awaitNoLiveJob', () => {
+	it('looks again until the cancel shows, and says it saw the end', async () => {
+		const answers: (() => Response)[] = [
+			(): Response =>
+				eventStream({ result: { id: '1', message: { running: { jobId: 'job-1' } } } }),
+			(): Response => new Response('unavailable', { status: 503 }),
+			(): Response =>
+				eventStream(
+					{ result: { id: '1', message: { running: { jobId: 'job-1' } } } },
+					{ result: { id: '2', message: { cancelled: { jobId: 'job-1' } } } },
+				),
+		];
+		stubFetch((): Response => answers.shift()?.() ?? eventStream());
+
+		expect(await new ArmadaClient(config, 1).awaitNoLiveJob('sb-one', 'team-a', 5000)).toBe(true);
+		expect(calls).toHaveLength(3);
+	});
+
+	it('rejects on an answer that is not a lost connection, rather than wait it out', async () => {
+		stubFetch((): Response => new Response('denied', { status: 401 }));
+
+		expect(
+			await rejection(new ArmadaClient(config, 1).awaitNoLiveJob('sb-one', 'team-a', 5000)),
+		).toContain('401');
+		expect(calls).toHaveLength(1);
+	});
+
+	it('gives up at the deadline and says the job is still there', async () => {
+		stubFetch((): Response =>
+			eventStream({ result: { id: '1', message: { running: { jobId: 'job-1' } } } }),
+		);
+
+		expect(await new ArmadaClient(config, 5).awaitNoLiveJob('sb-one', 'team-a', 30)).toBe(false);
+		expect(calls.length).toBeGreaterThan(1);
+	});
+});
+
 const lookoutConfig: ArmadaConfig = readConfig({
 	ARMADA_URL: 'http://armada.example.com/',
 	ARMADA_QUEUE: 'marimohub',
@@ -960,6 +1050,14 @@ describe('findQueue', () => {
 		expect(await new ArmadaClient(lookoutConfig).findQueue('sb-none')).toBeUndefined();
 		expect(await new ArmadaClient(config).findQueue('sb-none')).toBeUndefined();
 		expect(calls).toHaveLength(1);
+	});
+
+	it('gives up on a Lookout that does not answer when the signal says so', async () => {
+		stubStalledFetch();
+
+		expect(
+			await rejection(new ArmadaClient(lookoutConfig).findQueue('sb-one', AbortSignal.timeout(20))),
+		).toContain('TimeoutError');
 	});
 });
 

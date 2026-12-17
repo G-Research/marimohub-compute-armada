@@ -57,9 +57,11 @@ own.
 
 **Placement** (`src/armada.ts`) submits one job per kernel session, follows the job
 set's event stream until the pod is running, reads the address event, and cancels the
-job on destroy. The job's ids are all the sandbox id: `clientId` so a resubmit dedupes,
-`jobSetId` so the session has its own event stream, and `externalJobUri` so the job
-can be found again. `listActive`, when Lookout is configured, asks Lookout.
+job on destroy, waiting until the event stream shows the job ended. That stream is
+also how `isAbsent` answers marimohub 0.7.7's check after a stop. The job's ids are all
+the sandbox id: `clientId` so a resubmit dedupes, `jobSetId` so the session has its own
+event stream, and `externalJobUri` so the job can be found again. `listActive`, when
+Lookout is configured, asks Lookout.
 
 Which queue a job goes to is the owner's (`src/queues.ts`): marimohub names the project
 and user a sandbox is for, `ARMADA_QUEUE_BY_USER` and `ARMADA_QUEUE_BY_PROJECT` map them

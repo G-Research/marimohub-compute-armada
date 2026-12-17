@@ -52,8 +52,10 @@ export class ArmadaCompute implements SandboxProvider {
 			gpuProfiles: Object.keys(config.gpuNodeSelectors).length > 0,
 		};
 		// `findQueue` answers `undefined` by itself when Lookout is not configured.
-		this.queues = new QueueDirectory(config, async (id: SandboxId): Promise<string | undefined> =>
-			this.armada.findQueue(id),
+		this.queues = new QueueDirectory(
+			config,
+			async (id: SandboxId, signal?: AbortSignal): Promise<string | undefined> =>
+				this.armada.findQueue(id, signal),
 		);
 		if (config.lookoutUrl !== undefined) {
 			// The reconciler destroys what this returns, addressing each sandbox by

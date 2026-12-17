@@ -6,13 +6,13 @@
 # The kernel image the dev scripts start sessions with, unless
 # MARIMOHUB_COMPUTE_IMAGE says otherwise. marimohub publishes this image from its
 # main branch with no per-release tag (`latest` and the marimo-version tag are
-# overwritten), so it is pinned by digest to the build that matches the
-# marimohub release in the Dockerfile. 0.7.3: marimo 0.26.0, the 0.7.3 notebook
-# bridge and marimo-pair, built 2026-12-03 from marimohub main at 13b2ad89e, the
-# last image build before the v0.7.3 tag (nothing the image is built from
-# changes between the two).
+# overwritten), but each build also gets a `sha-<commit>` tag. It is pinned to
+# the build that matches the marimohub release in the Dockerfile, by that tag
+# and its digest. 0.7.7: marimo 0.26.1, built 2026-12-17 from marimohub main at
+# 5c2a930be, the last image build before the v0.7.7 tag (nothing the image is
+# built from changes between the two).
 # Bump it together with the Dockerfile.
-SANDBOX_IMAGE=ghcr.io/marimo-team/marimo-sandbox:py3.13-marimo0.26.0@sha256:f52529ebdce76fce289666680ca1bb394e3d8aa9bae37db8988f8cb15e9985aa
+SANDBOX_IMAGE=ghcr.io/marimo-team/marimo-sandbox:sha-5c2a930bede831b1eafabff414d199e9a8efd1b3@sha256:799c58de9e0ac286971670f767ce7ffbacb12cd7c5d716eb40d7a601506e4235
 
 # Build the kernel agent image for the worker node's architecture and import it
 # into the node's containerd. The agent runs on the node, so it is built for the

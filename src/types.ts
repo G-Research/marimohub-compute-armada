@@ -5,8 +5,10 @@
  * `packages/core/src/ports/sandbox.ts` and `ports/externalAdapter.ts` at
  * marimohub v0.4.2 (d58bb8a, 2026-09-12; both files are unchanged since `main`
  * 2495463, the earlier transcription point), plus members added since, up to
- * marimohub 0.7.3. The adapter needs 0.7.1 (`errors.notFound`); 0.7.2 adds
- * `onProgress` and 0.7.3 adds `computeProfile`, and it uses both when present.
+ * marimohub 0.7.3, and `isAbsent` from 0.7.7. The adapter needs 0.7.1
+ * (`errors.notFound`); 0.7.2 adds `onProgress`, 0.7.3 adds `computeProfile` and
+ * 0.7.7 asks `isAbsent`, and it uses each when present. Other members 0.7.7
+ * adds are optional and not mirrored until the adapter implements them.
  * Branded ids (`ProjectId`, `UserId`, `Millis`) are plain `string` and
  * `number` here.
  * `BoundedReadOptions` and `readFileBounded` come from `main` f4e5ef8
@@ -164,6 +166,12 @@ export interface SandboxInstance {
 	startProcess(cmd: string, options?: StartProcessOptions): Promise<SandboxProcess>;
 	exposePort(port: number, options: ExposePortOptions): Promise<ExposePortResult>;
 	destroy(): Promise<void>;
+	/**
+	 * For asynchronous deletes, confirm provider absence without creating or
+	 * starting compute. From marimohub 0.7.7, which asks it after `destroy` and,
+	 * without it, asks `listActive` instead.
+	 */
+	isAbsent?(): Promise<boolean>;
 	drainTimings?(): Record<string, number>;
 	drainCounters?(): Record<string, number>;
 }
