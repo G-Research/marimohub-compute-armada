@@ -105,6 +105,12 @@ interface Recorded {
 	/** The timeout of every agent readiness check. */
 	readies: number[];
 	cancelled: string[];
+	/** Every look at whether a job is left, as `sandbox@queue`. */
+	liveChecks: string[];
+	/** Every look at the status lookup for a job that is left, as `sandbox@queue`. */
+	statusChecks: string[];
+	/** Every wait `destroy` made for the job to end, as `sandbox@queue`. */
+	settles: string[];
 	writes: { path: string; content: string | Uint8Array }[];
 	reads: string[];
 	boundedReads: { path: string; budget: ReadBudget }[];
@@ -145,6 +151,10 @@ function stubSandbox(
 		onProgress?: (progress: SandboxStartupProgress) => void;
 		/** The compute profile marimohub names at create. */
 		computeProfile?: string;
+		/** Whether Armada still has a job for the sandbox; by default none is left. */
+		liveJob?: boolean | 'unanswerable';
+		/** Whether the status lookup lists a live job; by default what `liveJob` says. */
+		listedLive?: boolean | 'unanswerable';
 	} = {},
 ): Recorded & { sandbox: ArmadaSandbox } {
 	const settings: ArmadaConfig = readConfig({ ...baseEnv, ...options.env });
@@ -158,6 +168,9 @@ function stubSandbox(
 		tokenHashes: [],
 		readies: [],
 		cancelled: [],
+		liveChecks: [],
+		statusChecks: [],
+		settles: [],
 		writes: [],
 		reads: [],
 		boundedReads: [],
@@ -204,6 +217,22 @@ function stubSandbox(
 		},
 		cancelSet: async (jobSetId: string, queue: string) => {
 			recorded.cancelled.push(`set:${jobSetId}@${queue}`);
+		},
+		hasLiveJob: async (id: string, queue: string): Promise<boolean> => {
+			recorded.liveChecks.push(`${id}@${queue}`);
+			if (options.liveJob === 'unanswerable') throw new Error('Armada returned 503');
+			return options.liveJob ?? false;
+		},
+		listsLiveJob: async (id: string, queue: string): Promise<boolean> => {
+			recorded.statusChecks.push(`${id}@${queue}`);
+			const listed: boolean | 'unanswerable' = options.listedLive ?? options.liveJob ?? false;
+			if (listed === 'unanswerable') throw new Error('Armada returned 503');
+			return listed;
+		},
+		awaitNoLiveJob: async (id: string, queue: string): Promise<boolean> => {
+			recorded.settles.push(`${id}@${queue}`);
+			if (options.liveJob === 'unanswerable') throw new Error('Armada returned 401');
+			return options.liveJob !== true;
 		},
 	} as unknown as ArmadaClient;
 	const channel: ControlChannel = {
@@ -720,6 +749,140 @@ describe('destroy', () => {
 
 		// The job set id is the sandbox id, so no job lookup is needed.
 		expect(cancelled).toEqual(['set:sandbox-1@marimohub']);
+	});
+
+	it('waits for Armada to end the job before it returns', async () => {
+		const { sandbox, cancelled, settles } = stubSandbox();
+		await sandbox.destroy();
+
+		expect(cancelled).toEqual(['set:sandbox-1@marimohub']);
+		expect(settles).toEqual(['sandbox-1@marimohub']);
+	});
+
+	it('still resolves when the wait fails, since the cancel was accepted', async () => {
+		const { sandbox, cancelled } = stubSandbox(ok, { liveJob: 'unanswerable' });
+		await sandbox.destroy();
+
+		expect(cancelled).toEqual(['set:sandbox-1@marimohub']);
+	});
+});
+
+describe('isAbsent', () => {
+	it('is absent once Armada has no job left for the sandbox', async () => {
+		const { sandbox, liveChecks } = stubSandbox();
+		await sandbox.destroy();
+
+		expect(await sandbox.isAbsent()).toBe(true);
+		// Asked in the queue destroy cancelled in, after the directory forgot it.
+		expect(liveChecks).toEqual(['sandbox-1@marimohub']);
+	});
+
+	it('after destroy, does not ask the status lookup, which still lists the cancelled job', async () => {
+		const { sandbox, statusChecks } = stubSandbox(ok, { listedLive: true });
+		await sandbox.destroy();
+
+		expect(await sandbox.isAbsent()).toBe(true);
+		expect(statusChecks).toEqual([]);
+	});
+
+	it('rejects when only the status lookup cannot be asked, rather than trust the stream alone', async () => {
+		const { sandbox } = stubSandbox(ok, {
+			attachOnly: true,
+			liveJob: false,
+			listedLive: 'unanswerable',
+		});
+
+		expect(await rejection(sandbox.isAbsent())).toContain('503');
+	});
+
+	it('is not absent while the status lookup lists a job the event stream no longer has', async () => {
+		// A job quiet for longer than Armada's event retention has an empty stream.
+		const { sandbox, liveChecks, statusChecks } = stubSandbox(ok, {
+			attachOnly: true,
+			listedLive: true,
+		});
+
+		expect(await sandbox.isAbsent()).toBe(false);
+		expect(liveChecks).toEqual(['sandbox-1@marimohub']);
+		expect(statusChecks).toEqual(['sandbox-1@marimohub']);
+	});
+
+	it('is not absent while the cancelled job is still live', async () => {
+		const { sandbox } = stubSandbox(ok, { liveJob: true });
+		await sandbox.destroy();
+
+		expect(await sandbox.isAbsent()).toBe(false);
+	});
+
+	it('rejects when Armada cannot be asked, so marimohub does not count the stop as done', async () => {
+		const { sandbox } = stubSandbox(ok, { liveJob: 'unanswerable' });
+
+		expect(await rejection(sandbox.isAbsent())).toContain('503');
+	});
+
+	it('says out loud when it reports absent a sandbox whose queue the owner map guessed', async () => {
+		const env: Record<string, string> = {
+			ARMADA_LOOKOUT_URL: 'http://lookout.example.com',
+			ARMADA_QUEUE_BY_PROJECT: '{"proj-a": "team-a", "proj-b": "team-b"}',
+		};
+		const { sandbox, liveChecks } = stubSandbox(ok, {
+			env,
+			queues: new QueueDirectory(readConfig({ ...baseEnv, ...env }), async () => undefined),
+			owner: { projectId: 'proj-a' },
+			attachOnly: true,
+		});
+
+		expect(await sandbox.isAbsent()).toBe(true);
+		expect(liveChecks).toEqual(['sandbox-1@team-a']);
+		expect(logged()).toEqual([
+			expect.stringContaining(
+				'sandbox sandbox-1 is reported gone, but its queue "team-a" is only the owner map\'s answer of today',
+			),
+		]);
+	});
+
+	it('stays quiet when the queue is known, or the job is still live', async () => {
+		const env: Record<string, string> = {
+			ARMADA_LOOKOUT_URL: 'http://lookout.example.com',
+			ARMADA_QUEUE_BY_PROJECT: '{"proj-a": "team-a"}',
+		};
+		const named: Recorded & { sandbox: ArmadaSandbox } = stubSandbox(ok, {
+			env,
+			queues: new QueueDirectory(readConfig({ ...baseEnv, ...env }), async () => 'team-a'),
+			owner: { projectId: 'proj-a' },
+			attachOnly: true,
+		});
+		expect(await named.sandbox.isAbsent()).toBe(true);
+
+		const live: Recorded & { sandbox: ArmadaSandbox } = stubSandbox(ok, {
+			env,
+			queues: new QueueDirectory(readConfig({ ...baseEnv, ...env }), async () => undefined),
+			owner: { projectId: 'proj-a' },
+			attachOnly: true,
+			liveJob: true,
+		});
+		expect(await live.sandbox.isAbsent()).toBe(false);
+
+		expect(logged()).toEqual([]);
+	});
+
+	it('still says it after destroy cancelled in a guessed queue, which the directory then forgot', async () => {
+		const env: Record<string, string> = {
+			ARMADA_LOOKOUT_URL: 'http://lookout.example.com',
+			ARMADA_QUEUE_BY_PROJECT: '{"proj-a": "team-a", "proj-b": "team-b"}',
+		};
+		const { sandbox, cancelled } = stubSandbox(ok, {
+			env,
+			queues: new QueueDirectory(readConfig({ ...baseEnv, ...env }), async () => undefined),
+			owner: { projectId: 'proj-a' },
+		});
+		await sandbox.destroy();
+
+		expect(cancelled).toEqual(['set:sandbox-1@team-a']);
+		expect(await sandbox.isAbsent()).toBe(true);
+		expect(logged()).toEqual([
+			expect.stringContaining('its queue "team-a" is only the owner map\'s answer of today'),
+		]);
 	});
 });
 

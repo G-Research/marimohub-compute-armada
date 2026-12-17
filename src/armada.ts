@@ -85,7 +85,8 @@ const UNREACHABLE_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
 
 /**
  * Whether a failed request lost its way to Armada rather than got an answer.
- * fetch reports a lost connection as a TypeError, its own timeouts included.
+ * fetch reports a lost connection as a TypeError. A timeout from
+ * `AbortSignal.timeout` is a `TimeoutError` instead, and not one of these.
  */
 function isUnreachable(error: unknown): error is Error {
 	return (
@@ -585,6 +586,69 @@ export class ArmadaClient {
 	}
 
 	/**
+	 * Whether a sandbox's job set still holds a job Armada has not ended, read
+	 * from the event stream. That stream records a cancel within a moment, while
+	 * the status lookup and Lookout wait for their ingester, so this is the
+	 * place to confirm a cancel took. A set with no events has no job, live or
+	 * otherwise: never submitted, or long since pruned.
+	 *
+	 * Rejects when Armada cannot be asked, since then the answer is not known.
+	 */
+	async hasLiveJob(
+		sandboxId: SandboxId,
+		queue: string,
+		signal: AbortSignal = AbortSignal.timeout(SEARCH_READ_TIMEOUT_MS),
+	): Promise<boolean> {
+		const ended: Record<string, boolean> = await this.lastEvents(sandboxId, queue, signal);
+		return Object.values(ended).some((done: boolean): boolean => !done);
+	}
+
+	/**
+	 * Whether the status lookup lists a job of the sandbox that has not
+	 * finished. It lags a fresh submit and a cancel by as long as Lookout's
+	 * ingester does, but it keeps a live job for as long as the job lives,
+	 * where the event stream of a job that has been quiet for Armada's event
+	 * retention (two weeks by default) is gone.
+	 *
+	 * Rejects when Armada cannot be asked, since then the answer is not known.
+	 */
+	async listsLiveJob(
+		sandboxId: SandboxId,
+		queue: string,
+		signal: AbortSignal = AbortSignal.timeout(SEARCH_READ_TIMEOUT_MS),
+	): Promise<boolean> {
+		const states: Record<string, number> = await this.jobStates(sandboxId, queue, signal);
+		return Object.values(states).some((state: number): boolean => !FINISHED_JOB_STATES.has(state));
+	}
+
+	/**
+	 * Wait until {@link hasLiveJob} says no job is left, for at most
+	 * `timeoutMs`. Resolves whether it saw the end; a look that does not reach
+	 * Armada, or runs out of time, counts as not yet, so a short outage only
+	 * uses up the wait. Any other failure is an answer, and rejects.
+	 */
+	async awaitNoLiveJob(sandboxId: SandboxId, queue: string, timeoutMs: number): Promise<boolean> {
+		const deadline: number = Date.now() + timeoutMs;
+		// oxlint-disable no-await-in-loop -- each look waits for the one before it
+		for (;;) {
+			const left: number = Math.max(1, Math.min(SEARCH_READ_TIMEOUT_MS, deadline - Date.now()));
+			const live: boolean = await this.hasLiveJob(
+				sandboxId,
+				queue,
+				AbortSignal.timeout(left),
+			).catch((error: unknown): boolean => {
+				if (isUnreachable(error) || (error instanceof Error && error.name === 'TimeoutError'))
+					return true;
+				throw error;
+			});
+			if (!live) return true;
+			if (Date.now() + this.retryDelayMs >= deadline) return false;
+			await sleep(this.retryDelayMs);
+		}
+		// oxlint-enable no-await-in-loop
+	}
+
+	/**
 	 * The sandbox's job, found without submitting anything, which is how
 	 * attaching tells a sandbox that is gone from one that is there.
 	 *
@@ -634,14 +698,14 @@ export class ArmadaClient {
 	 * it, read from the event stream without watching, so the response ends at
 	 * the last message there is. An empty set answers with no messages.
 	 */
-	private async lastEvents(sandboxId: SandboxId, queue: string): Promise<Record<string, boolean>> {
+	private async lastEvents(
+		sandboxId: SandboxId,
+		queue: string,
+		signal: AbortSignal = AbortSignal.timeout(SEARCH_READ_TIMEOUT_MS),
+	): Promise<Record<string, boolean>> {
 		const request: JobSetRequest = { queue, id: sandboxId, watch: false, errorIfMissing: false };
 		const path: string = `/v1/job-set/${encodeURIComponent(queue)}/${encodeURIComponent(sandboxId)}`;
-		const response: Response = await this.post(
-			path,
-			request,
-			AbortSignal.timeout(SEARCH_READ_TIMEOUT_MS),
-		);
+		const response: Response = await this.post(path, request, signal);
 		if (response.body === null) throw new Error(`Armada returned no event stream for ${path}`);
 
 		const ended: Record<string, boolean> = {};

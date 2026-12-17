@@ -9,6 +9,19 @@ heading merged to main is released: see
 
 ## [Unreleased]
 
+### Fixed
+
+- On marimohub 0.7.7 and later, stopping a session no longer ends as unfinished when Lookout
+  is configured. marimohub 0.7.7 checks that a sandbox is gone right after it destroys it,
+  and without `isAbsent` it asks `listActive`, which reads Lookout and still shows the
+  cancelled job as running. The adapter now answers `isAbsent` from the job set's event
+  stream, and `destroy` waits up to 30 seconds for Armada to end the cancelled job.
+
+### Changed
+
+- The Docker image builds on marimohub 0.7.7, and the dev loop runs the matching kernel
+  image, with marimo 0.26.1. The adapter still loads on marimohub 0.7.1.
+
 ## [0.6.0] - 2026-12-04
 
 ### Added

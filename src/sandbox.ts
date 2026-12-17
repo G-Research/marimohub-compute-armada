@@ -142,6 +142,16 @@ const STAGE_DETAILS: ReadonlyMap<string, string> = new Map([
 const PORT_READY_TIMEOUT_MS = 0;
 
 /**
+ * How long `destroy` waits for Armada to end the cancelled job. marimohub gives
+ * `destroy` a minute on a stop, and Armada ends a cancelled job within a
+ * scheduler cycle or two, so this leaves room for both.
+ */
+const DESTROY_SETTLE_MS = 30 * 1000;
+
+/** marimohub gives `isAbsent` 5 seconds; a look that outlasts it is not left running. */
+const ABSENCE_CHECK_TIMEOUT_MS = 5000;
+
+/**
  * Every error made to say a sandbox is gone for good: its job has finished
  * (preempted, cancelled, failed, or its node lost), so no pod runs for it and
  * none will. A finished job cannot come back either, as a resubmit dedupes to
@@ -238,6 +248,12 @@ export class ArmadaSandbox implements SandboxInstance {
 
 	/** The last startup detail reported, so consecutive events that share a text report it once. */
 	private lastProgress?: string;
+
+	/**
+	 * The queue `destroy` cancelled in, and whether it was only the owner map's
+	 * guess, kept for `isAbsent` once the directory forgets both.
+	 */
+	private destroyed?: { queue: string; guessed: boolean };
 
 	constructor(
 		private readonly id: SandboxId,
@@ -371,14 +387,7 @@ export class ArmadaSandbox implements SandboxInstance {
 		const queue: string = await this.queue();
 		const lookup: JobLookup = await this.armada.findJob(this.id, queue);
 		if (lookup.found === 'live') return lookup.job;
-		if (lookup.found === 'nothing' && this.queues.guessed(this.id)) {
-			// Accepted as unlikely, but it costs the session's unsaved edits, so it
-			// is said out loud: see "Attaching never submits" in docs/DECISIONS.md.
-			const others: string = this.queues.all.filter((q: string): boolean => q !== queue).join(', ');
-			console.warn(
-				`marimohub-compute-armada: sandbox ${this.id} is reported gone, but its queue "${queue}" is only the owner map's answer of today: neither this process nor Lookout has seen its job. If the job sits in another queue (${others}), for a map changed since its submit or an attach that named no owner, the sandbox is live and marimohub drops its unsaved edits.`,
-			);
-		}
+		if (lookup.found === 'nothing') this.warnIfQueueGuessed(queue);
 		throw this.gone(
 			lookup.found === 'finished'
 				? `Sandbox ${this.id} is gone: its Armada job ${lookup.jobId} has finished, and attaching never submits a new one`
@@ -760,12 +769,57 @@ export class ArmadaSandbox implements SandboxInstance {
 	 * never submitted at all: cancelling an empty set is a no-op.
 	 */
 	async destroy(): Promise<void> {
-		if (this.job === undefined) await this.armada.cancelSet(this.id, await this.queue());
+		const queue: string = await this.queue();
+		if (this.job === undefined) await this.armada.cancelSet(this.id, queue);
 		else await this.armada.cancel(this.job);
+		this.destroyed = { queue, guessed: this.queues.guessed(this.id) };
 		this.queues.forget(this.id);
 		this.placements.delete(this.id);
 		this.pod = undefined;
 		this.channel = undefined;
+		// From 0.7.7 marimohub asks `isAbsent` once, right after this returns,
+		// and counts a stop as unfinished while the job is there. Armada ends a
+		// cancelled job a scheduler cycle later, so wait for that here. The
+		// cancel is accepted either way: a wait that runs out is not an error.
+		await this.armada.awaitNoLiveJob(this.id, queue, DESTROY_SETTLE_MS).catch((): boolean => false);
+	}
+
+	/**
+	 * Whether Armada has ended every job of this sandbox, for marimohub 0.7.7 and
+	 * later, which asks after `destroy` before it counts a stop as done. Without
+	 * this it would ask `listActive`, which reads Lookout and so lags a cancel by
+	 * the ingester's delay. The job set's event stream records the end within a
+	 * moment. The pod is deleted shortly after the job ends; no new one starts
+	 * for it.
+	 *
+	 * marimohub also asks a sandbox it never destroyed, to recover a stop or
+	 * reclaim an expired session, and "absent" there skips the capture of its
+	 * edits. The event stream of a job quiet for longer than Armada's event
+	 * retention is empty, so there the status lookup must also have no live
+	 * job. After `destroy` it is not asked: it would still list the cancelled
+	 * job. Rejects when Armada cannot be asked.
+	 */
+	async isAbsent(): Promise<boolean> {
+		const queue: string = this.destroyed?.queue ?? (await this.queue());
+		const signal: AbortSignal = AbortSignal.timeout(ABSENCE_CHECK_TIMEOUT_MS);
+		const looks: Promise<boolean>[] = [this.armada.hasLiveJob(this.id, queue, signal)];
+		if (this.destroyed === undefined) looks.push(this.armada.listsLiveJob(this.id, queue, signal));
+		const live: boolean = (await Promise.all(looks)).some((seen: boolean): boolean => seen);
+		if (!live) this.warnIfQueueGuessed(queue, this.destroyed?.guessed);
+		return !live;
+	}
+
+	/**
+	 * Reporting a sandbox gone when its queue is only the owner map's answer of
+	 * today is accepted as unlikely, but it costs the session's unsaved edits,
+	 * so it is said out loud: see "Attaching never submits" in docs/DECISIONS.md.
+	 */
+	private warnIfQueueGuessed(queue: string, guessed: boolean = this.queues.guessed(this.id)): void {
+		if (!guessed) return;
+		const others: string = this.queues.all.filter((q: string): boolean => q !== queue).join(', ');
+		console.warn(
+			`marimohub-compute-armada: sandbox ${this.id} is reported gone, but its queue "${queue}" is only the owner map's answer of today: neither this process nor Lookout has seen its job. If the job sits in another queue (${others}), for a map changed since its submit or an attach that named no owner, the sandbox is live and marimohub drops its unsaved edits.`,
+		);
 	}
 }
 
