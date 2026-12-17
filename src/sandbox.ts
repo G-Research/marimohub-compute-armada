@@ -405,8 +405,8 @@ export class ArmadaSandbox implements SandboxInstance {
 	 * once submitted here, else what this process or Lookout knows of the
 	 * sandbox, else where the owner marimohub named maps to (`src/queues.ts`).
 	 */
-	async queue(): Promise<string> {
-		return this.job?.queue ?? this.queues.resolve(this.id, this.options?.owner);
+	async queue(signal?: AbortSignal): Promise<string> {
+		return this.job?.queue ?? this.queues.resolve(this.id, this.options?.owner, signal);
 	}
 
 	/**
@@ -800,8 +800,9 @@ export class ArmadaSandbox implements SandboxInstance {
 	 * job. Rejects when Armada cannot be asked.
 	 */
 	async isAbsent(): Promise<boolean> {
-		const queue: string = this.destroyed?.queue ?? (await this.queue());
+		// One deadline for every look, the queue's included: finding it may ask Lookout.
 		const signal: AbortSignal = AbortSignal.timeout(ABSENCE_CHECK_TIMEOUT_MS);
+		const queue: string = this.destroyed?.queue ?? (await this.queue(signal));
 		const looks: Promise<boolean>[] = [this.armada.hasLiveJob(this.id, queue, signal)];
 		if (this.destroyed === undefined) looks.push(this.armada.listsLiveJob(this.id, queue, signal));
 		const live: boolean = (await Promise.all(looks)).some((seen: boolean): boolean => seen);

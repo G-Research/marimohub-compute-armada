@@ -32,7 +32,10 @@ import type { ArmadaConfig } from './config.js';
 import type { SandboxId, SandboxOwner } from './types.js';
 
 /** Asks Lookout which queue holds a job set; `undefined` when it holds none. */
-export type QueueLookup = (jobSetId: SandboxId) => Promise<string | undefined>;
+export type QueueLookup = (
+	jobSetId: SandboxId,
+	signal?: AbortSignal,
+) => Promise<string | undefined>;
 
 /**
  * Lookout could not be asked, so the sandbox's queue is unknown. A guess would
@@ -107,14 +110,18 @@ export class QueueDirectory {
 	 * The queue for a sandbox, by the three sources above. Fails only with
 	 * {@link QueueUnknownError}, when a map is configured and Lookout cannot say.
 	 */
-	async resolve(id: SandboxId, owner: SandboxOwner | undefined): Promise<string> {
+	async resolve(
+		id: SandboxId,
+		owner: SandboxOwner | undefined,
+		signal?: AbortSignal,
+	): Promise<string> {
 		const known: string | undefined = this.remembered.get(id);
 		if (known !== undefined) return known;
 		if (!this.mapped) return this.config.queue;
 		if (this.lookup !== undefined) {
 			let found: string | undefined;
 			try {
-				found = await this.lookup(id);
+				found = await this.lookup(id, signal);
 			} catch (cause: unknown) {
 				throw new QueueUnknownError(id, cause);
 			}

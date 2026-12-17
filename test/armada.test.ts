@@ -1051,6 +1051,14 @@ describe('findQueue', () => {
 		expect(await new ArmadaClient(config).findQueue('sb-none')).toBeUndefined();
 		expect(calls).toHaveLength(1);
 	});
+
+	it('gives up on a Lookout that does not answer when the signal says so', async () => {
+		stubStalledFetch();
+
+		expect(
+			await rejection(new ArmadaClient(lookoutConfig).findQueue('sb-one', AbortSignal.timeout(20))),
+		).toContain('TimeoutError');
+	});
 });
 
 describe('findJob', () => {

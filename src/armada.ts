@@ -775,9 +775,13 @@ export class ArmadaClient {
 	 * sandbox this process never submitted and has not enumerated
 	 * (`src/queues.ts`). `undefined` when no live or finished job carries the set
 	 * and the mark, or when Lookout is not configured; rejects when Lookout
-	 * cannot be asked, which the directory turns into a `QueueUnknownError`.
+	 * cannot be asked, or has not answered by `signal`, which the directory
+	 * turns into a `QueueUnknownError`.
 	 */
-	async findQueue(jobSetId: SandboxId): Promise<string | undefined> {
+	async findQueue(
+		jobSetId: SandboxId,
+		signal: AbortSignal = AbortSignal.timeout(SEARCH_READ_TIMEOUT_MS),
+	): Promise<string | undefined> {
 		const lookout: string | undefined = this.config.lookoutUrl;
 		if (lookout === undefined) return undefined;
 		const jobs: LookoutJob[] = await this.lookoutJobs(
@@ -786,6 +790,7 @@ export class ArmadaClient {
 			{ field: 'submitted', direction: 'DESC' },
 			0,
 			1,
+			signal,
 		);
 		const queue: string | undefined = jobs[0]?.queue;
 		return queue === undefined || queue === '' ? undefined : queue;
@@ -803,6 +808,7 @@ export class ArmadaClient {
 		order: LookoutGetJobsRequest['order'],
 		skip: number,
 		take: number,
+		signal?: AbortSignal,
 	): Promise<LookoutJob[]> {
 		const request: LookoutGetJobsRequest = {
 			filters: [
@@ -813,7 +819,7 @@ export class ArmadaClient {
 			skip,
 			take,
 		};
-		const response: object = await this.postJsonTo(lookout, '/api/v1/jobs', request);
+		const response: object = await this.postJsonTo(lookout, '/api/v1/jobs', request, signal);
 		return (response as LookoutGetJobsResponse).jobs ?? [];
 	}
 
@@ -894,8 +900,13 @@ export class ArmadaClient {
 		return asObject(await response.json(), `a response to ${path}`);
 	}
 
-	private async postJsonTo(base: string, path: string, body: unknown): Promise<object> {
-		const response: Response = await this.postTo(base, path, body);
+	private async postJsonTo(
+		base: string,
+		path: string,
+		body: unknown,
+		signal?: AbortSignal,
+	): Promise<object> {
+		const response: Response = await this.postTo(base, path, body, signal);
 		return asObject(await response.json(), `a response to ${path}`);
 	}
 }

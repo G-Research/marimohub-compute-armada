@@ -109,6 +109,8 @@ interface Recorded {
 	liveChecks: string[];
 	/** Every look at the status lookup for a job that is left, as `sandbox@queue`. */
 	statusChecks: string[];
+	/** The signal each event stream look was bounded by. */
+	liveSignals: (AbortSignal | undefined)[];
 	/** Every wait `destroy` made for the job to end, as `sandbox@queue`. */
 	settles: string[];
 	writes: { path: string; content: string | Uint8Array }[];
@@ -170,6 +172,7 @@ function stubSandbox(
 		cancelled: [],
 		liveChecks: [],
 		statusChecks: [],
+		liveSignals: [],
 		settles: [],
 		writes: [],
 		reads: [],
@@ -218,8 +221,9 @@ function stubSandbox(
 		cancelSet: async (jobSetId: string, queue: string) => {
 			recorded.cancelled.push(`set:${jobSetId}@${queue}`);
 		},
-		hasLiveJob: async (id: string, queue: string): Promise<boolean> => {
+		hasLiveJob: async (id: string, queue: string, signal?: AbortSignal): Promise<boolean> => {
 			recorded.liveChecks.push(`${id}@${queue}`);
+			recorded.liveSignals.push(signal);
 			if (options.liveJob === 'unanswerable') throw new Error('Armada returned 503');
 			return options.liveJob ?? false;
 		},
@@ -793,6 +797,32 @@ describe('isAbsent', () => {
 		});
 
 		expect(await rejection(sandbox.isAbsent())).toContain('503');
+	});
+
+	it('hands its deadline to the queue lookup, which may ask Lookout', async () => {
+		const env: Record<string, string> = {
+			ARMADA_LOOKOUT_URL: 'http://lookout.example.com',
+			ARMADA_QUEUE_BY_PROJECT: '{"proj-a": "team-a"}',
+		};
+		const signals: (AbortSignal | undefined)[] = [];
+		const { sandbox, liveSignals } = stubSandbox(ok, {
+			env,
+			queues: new QueueDirectory(
+				readConfig({ ...baseEnv, ...env }),
+				async (_id: string, signal?: AbortSignal): Promise<string | undefined> => {
+					signals.push(signal);
+					return 'team-a';
+				},
+			),
+			owner: { projectId: 'proj-a' },
+			attachOnly: true,
+		});
+
+		expect(await sandbox.isAbsent()).toBe(true);
+		expect(signals).toHaveLength(1);
+		expect(signals[0]).toBeInstanceOf(AbortSignal);
+		// The same deadline, not a fresh one started after the queue was found.
+		expect(liveSignals).toEqual([signals[0]]);
 	});
 
 	it('is not absent while the status lookup lists a job the event stream no longer has', async () => {
