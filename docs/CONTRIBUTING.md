@@ -4,7 +4,8 @@ How to build, check and run this adapter, and what to update when you change it.
 
 ## Toolchain
 
-- **Bun** runs the scripts, tests and the bundler.
+- **Bun 1.5 or later** runs the scripts, tests and the bundler, type-checks and lints the
+  TypeScript, and formats everything but Go. `bunfig.toml` holds the lint and format settings.
 - **Node 24** is the runtime the bundle targets: it matches marimohub's
   `.node-version`. `@types/node` tracks the same major on purpose. `src/` is typed
   against Node only (`tsconfig.src.json`), so Bun globals cannot leak into shipped
@@ -23,8 +24,8 @@ or installers), as long as the versions match the ones `mise.toml` names.
 
 ```bash
 bun install
-bun run check             # oxfmt, oxlint (type-aware), then golangci-lint fmt and run
-bun run typecheck         # both tsconfigs
+bun run check             # bun fmt --check, bun lint, then golangci-lint fmt and run
+bun run typecheck         # bun check on both tsconfigs
 bun run test              # adapter tests, then go vet and go test
 bun run build             # bundles src into dist/index.js, self-contained
 bun run agent:dist        # the agent for linux/amd64 and linux/arm64 into dist/agent

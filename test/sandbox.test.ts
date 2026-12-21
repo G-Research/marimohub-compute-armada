@@ -183,7 +183,7 @@ function stubSandbox(
 		signals: [],
 		waits: [],
 	};
-	// oxlint-disable-next-line no-unsafe-type-assertion -- a stub of a class with private fields; structural typing cannot satisfy it
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stub of a class with private fields; structural typing cannot satisfy it
 	const armada: ArmadaClient = {
 		submit: async (_id: string, spec: V1PodSpec, queue: string, computeProfile?: string) => {
 			recorded.submitted.push(queue);

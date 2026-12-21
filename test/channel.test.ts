@@ -81,7 +81,7 @@ const server: ReturnType<typeof Bun.serve> = Bun.serve({
 			return healthy ? new Response('ok\n') : new Response('starting', { status: 503 });
 		}
 		if (path === '/exec') {
-			// oxlint-disable-next-line no-unsafe-type-assertion -- the fake trusts the client it tests
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fake trusts the client it tests
 			const body: ExecBody = (await request.json()) as ExecBody;
 			const record: Received = {
 				authorization: request.headers.get('authorization'),

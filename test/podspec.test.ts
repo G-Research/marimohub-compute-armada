@@ -22,6 +22,11 @@ const gpuConfig: ArmadaConfig = readConfig({
 });
 const agent: AgentSpec = { tokenSha256: 'ab'.repeat(32) };
 
+function memoryRequest(memoryBytes: number): string | undefined {
+	return buildPodSpec(config, agent, { resources: { memoryBytes } }).containers[0]?.resources
+		?.requests?.['memory'];
+}
+
 describe('podspec', () => {
 	it('satisfies the rules Armada rejects submissions over', () => {
 		const spec: V1PodSpec = buildPodSpec(config, agent);
@@ -97,15 +102,9 @@ describe('podspec', () => {
 	});
 
 	it('states memory in the largest unit that divides it, and bytes otherwise', () => {
-		const memory: (memoryBytes: number) => string | undefined = (
-			memoryBytes: number,
-		): string | undefined =>
-			buildPodSpec(config, agent, { resources: { memoryBytes } }).containers[0]?.resources
-				?.requests?.['memory'];
-
-		expect(memory(2 * 1024 ** 3)).toBe('2Gi');
-		expect(memory(1.5 * 1024 ** 3)).toBe('1536Mi');
-		expect(memory(1000.5)).toBe('1001');
+		expect(memoryRequest(2 * 1024 ** 3)).toBe('2Gi');
+		expect(memoryRequest(1.5 * 1024 ** 3)).toBe('1536Mi');
+		expect(memoryRequest(1000.5)).toBe('1001');
 	});
 
 	it('defaults a gpu without a count to one', () => {
