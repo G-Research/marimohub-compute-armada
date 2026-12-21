@@ -1,6 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
+
 import type { ArmadaClient, JobLookup, PodLocation, SubmittedJob } from './armada.js';
-import type { ArmadaConfig } from './config.js';
 import type {
 	AgentEndpoint,
 	AgentFileEntry,
@@ -13,6 +13,7 @@ import type {
 	ReadFileOutcome,
 } from './channel.js';
 import { CommandTimeoutError } from './channel.js';
+import type { ArmadaConfig } from './config.js';
 import { buildPodSpec } from './podspec.js';
 import type { QueueDirectory } from './queues.js';
 import { assertEnvName, gitCloneCommand, withEnvPrefix } from './shell.js';

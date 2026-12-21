@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+
 import { readConfig } from '../src/config.js';
 import type { ArmadaConfig } from '../src/config.js';
 import { QueueDirectory, QueueUnknownError } from '../src/queues.js';

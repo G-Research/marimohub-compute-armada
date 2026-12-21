@@ -13,12 +13,12 @@
  *   bun run smoke -- --keep  # leave the job running to poke at
  */
 import { ArmadaClient } from '../src/armada.js';
-import { ArmadaCompute } from '../src/provider.js';
 import type { PodLocation } from '../src/armada.js';
 import { AgentChannel } from '../src/channel.js';
 import type { AgentEndpoint, CommandResult, ProcessStatus } from '../src/channel.js';
 import { readConfig } from '../src/config.js';
 import type { ArmadaConfig } from '../src/config.js';
+import { ArmadaCompute } from '../src/provider.js';
 import { QueueDirectory } from '../src/queues.js';
 import { ArmadaSandbox } from '../src/sandbox.js';
 import { parseStrayProcesses, strayProcessCommand } from '../src/shell.js';

@@ -21,6 +21,7 @@
  * operator's kernel image is used unchanged.
  */
 import type { V1PodSecurityContext, V1PodSpec } from '@kubernetes/client-node';
+
 import type { ArmadaConfig } from './config.js';
 import { templateSpecFields } from './podtemplate.js';
 import type { PodTemplate, ReservedNames } from './podtemplate.js';

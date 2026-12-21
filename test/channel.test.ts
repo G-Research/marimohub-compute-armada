@@ -1,5 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from 'bun:test';
-import { AgentChannel, CommandTimeoutError, boundedReadGiveUpMs } from '../src/channel.js';
+
+import { AgentChannel, boundedReadGiveUpMs, CommandTimeoutError } from '../src/channel.js';
 import type {
 	AgentEndpoint,
 	CommandResult,

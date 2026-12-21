@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+
 import { readConfig } from '../src/config.js';
 import { ArmadaCompute } from '../src/provider.js';
 

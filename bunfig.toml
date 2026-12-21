@@ -5,6 +5,7 @@ useTabs = true
 singleQuote = true
 printWidth = 100
 sortPackageJson = true
+sortImports = true
 ignorePatterns = ["dist", "node_modules"]
 
 [lint]

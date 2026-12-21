@@ -1,7 +1,8 @@
+import { describe, expect, it } from 'bun:test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'bun:test';
+
 import { ArmadaClient } from '../src/armada.js';
 import { authorizationHeader } from '../src/auth.js';
 import type { ArmadaAuth } from '../src/auth.js';

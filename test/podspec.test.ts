@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+
 import type { V1Container, V1PodSpec } from '@kubernetes/client-node';
+
 import { readConfig } from '../src/config.js';
 import type { ArmadaConfig } from '../src/config.js';
 import { AGENT_PATH, AGENT_TOKEN_HASH_ENV, buildPodSpec, exposedPorts } from '../src/podspec.js';

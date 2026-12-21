@@ -5,9 +5,10 @@
  * adapter accepts, and every link in a shipped document leads somewhere the package or
  * the repository has.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, normalize, relative } from 'node:path';
 import { describe, expect, it } from 'bun:test';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, normalize, relative } from 'node:path';
+
 import { RESERVED_NAMES } from '../src/podspec.js';
 import { parsePodTemplate } from '../src/podtemplate.js';
 

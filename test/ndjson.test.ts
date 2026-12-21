@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+
 import { readNdjson } from '../src/ndjson.js';
 
 function streamOf(chunks: readonly string[]): ReadableStream<Uint8Array> {

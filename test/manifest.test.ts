@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+
 import manifest from '../src/index.js';
 import { ArmadaCompute } from '../src/provider.js';
 import type { AdapterFactoryContext, SandboxProvider } from '../src/types.js';

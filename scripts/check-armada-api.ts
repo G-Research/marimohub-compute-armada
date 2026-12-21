@@ -12,6 +12,7 @@
  * version. CI runs it too, whenever one of those files changed.
  */
 import { readFileSync } from 'node:fs';
+
 import { JOB_STATE } from '../src/armada-types.js';
 
 interface SwaggerSchema {
