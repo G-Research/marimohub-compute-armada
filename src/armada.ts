@@ -7,22 +7,24 @@
  * `google.api.http` annotations, so every RPC has an HTTP form.
  */
 import { setTimeout as sleep } from 'node:timers/promises';
+
 import type { V1PodSpec } from '@kubernetes/client-node';
+
 import type {
-	LookoutFilter,
 	EventMessage,
 	EventStreamLine,
+	JobCancelRequest,
 	JobFailedEvent,
 	JobIngressInfoEvent,
 	JobRunningEvent,
-	JobCancelRequest,
 	JobSetRequest,
-	JobSubmitRequest,
-	JobSubmitRequestItem,
 	JobStatusResponse,
 	JobStatusUsingExternalJobUriRequest,
+	JobSubmitRequest,
+	JobSubmitRequestItem,
 	JobSubmitResponse,
 	JobSubmitResponseItem,
+	LookoutFilter,
 	LookoutGetJobsRequest,
 	LookoutGetJobsResponse,
 	LookoutJob,

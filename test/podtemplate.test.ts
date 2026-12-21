@@ -1,8 +1,10 @@
+import { describe, expect, it } from 'bun:test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'bun:test';
+
 import type { V1Container, V1PodSpec } from '@kubernetes/client-node';
+
 import { readConfig } from '../src/config.js';
 import type { ArmadaConfig } from '../src/config.js';
 import { AGENT_DIR, AGENT_TOKEN_HASH_ENV, AGENT_VOLUME, buildPodSpec } from '../src/podspec.js';

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+
 import { ArmadaClient } from '../src/armada.js';
 import type { ActiveJob, JobLookup, PodLocation, SubmittedJob } from '../src/armada.js';
 import { readConfig } from '../src/config.js';
@@ -777,19 +778,19 @@ describe('ingressAddress', () => {
 	});
 });
 
+function addressEvent(address: string): void {
+	stubFetch(
+		eventStream({
+			result: {
+				id: '1',
+				message: { ingressInfo: { jobId: 'job-1', ingressAddresses: { '2718': address } } },
+			},
+		}),
+	);
+}
+
 describe('portUrl', () => {
 	const job: SubmittedJob = { jobId: 'job-1', jobSetId: 'sandbox-7', queue: 'marimohub' };
-
-	function addressEvent(address: string): void {
-		stubFetch(
-			eventStream({
-				result: {
-					id: '1',
-					message: { ingressInfo: { jobId: 'job-1', ingressAddresses: { '2718': address } } },
-				},
-			}),
-		);
-	}
 
 	it('is plain http to a NodePort address', async () => {
 		addressEvent('172.18.0.3:31234');

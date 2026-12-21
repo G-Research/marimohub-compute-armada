@@ -9,6 +9,7 @@
  * pull request.
  */
 import { readFileSync } from 'node:fs';
+
 import { parser } from 'keep-a-changelog';
 import type { Changelog, Release } from 'keep-a-changelog';
 

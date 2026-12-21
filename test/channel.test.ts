@@ -1,5 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from 'bun:test';
-import { AgentChannel, CommandTimeoutError, boundedReadGiveUpMs } from '../src/channel.js';
+
+import { AgentChannel, boundedReadGiveUpMs, CommandTimeoutError } from '../src/channel.js';
 import type {
 	AgentEndpoint,
 	CommandResult,
@@ -81,7 +82,7 @@ const server: ReturnType<typeof Bun.serve> = Bun.serve({
 			return healthy ? new Response('ok\n') : new Response('starting', { status: 503 });
 		}
 		if (path === '/exec') {
-			// oxlint-disable-next-line no-unsafe-type-assertion -- the fake trusts the client it tests
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fake trusts the client it tests
 			const body: ExecBody = (await request.json()) as ExecBody;
 			const record: Received = {
 				authorization: request.headers.get('authorization'),

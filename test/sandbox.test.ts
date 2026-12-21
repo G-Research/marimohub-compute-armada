@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import type { Mock } from 'bun:test';
-import type { ArmadaClient, JobLookup, PodLocation, SubmittedJob } from '../src/armada.js';
-import type { V1Container, V1EnvVar, V1PodSpec } from '@kubernetes/client-node';
 import { createHash } from 'node:crypto';
-import { readConfig } from '../src/config.js';
-import type { ArmadaConfig } from '../src/config.js';
+
+import type { V1Container, V1EnvVar, V1PodSpec } from '@kubernetes/client-node';
+
+import type { ArmadaClient, JobLookup, PodLocation, SubmittedJob } from '../src/armada.js';
 import { CommandTimeoutError } from '../src/channel.js';
 import type {
 	AgentEndpoint,
@@ -16,9 +16,11 @@ import type {
 	RunOptions,
 	StreamOptions,
 } from '../src/channel.js';
-import { QueueDirectory } from '../src/queues.js';
+import { readConfig } from '../src/config.js';
+import type { ArmadaConfig } from '../src/config.js';
 import { AGENT_TOKEN_HASH_ENV } from '../src/podspec.js';
-import { ArmadaSandbox, agentToken, isSandboxGone } from '../src/sandbox.js';
+import { QueueDirectory } from '../src/queues.js';
+import { agentToken, ArmadaSandbox, isSandboxGone } from '../src/sandbox.js';
 import type { Placements } from '../src/sandbox.js';
 import type {
 	ExecResult,
@@ -26,8 +28,8 @@ import type {
 	ListFilesResult,
 	ReadFileResult,
 	SandboxOwner,
-	SandboxStartupProgress,
 	SandboxProcess,
+	SandboxStartupProgress,
 } from '../src/types.js';
 
 /** Stands in for marimohub's `NotFoundError`, which `errors.notFound` makes. */
@@ -183,7 +185,7 @@ function stubSandbox(
 		signals: [],
 		waits: [],
 	};
-	// oxlint-disable-next-line no-unsafe-type-assertion -- a stub of a class with private fields; structural typing cannot satisfy it
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stub of a class with private fields; structural typing cannot satisfy it
 	const armada: ArmadaClient = {
 		submit: async (_id: string, spec: V1PodSpec, queue: string, computeProfile?: string) => {
 			recorded.submitted.push(queue);
