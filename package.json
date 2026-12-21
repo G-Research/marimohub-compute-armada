@@ -26,7 +26,7 @@
 		"dev": "bun build src/index.ts --target=node --format=esm --sourcemap=linked --outdir=dist --watch",
 		"test": "bun test && bun run agent:test",
 		"typecheck": "bun check --no-script && bun check --no-script -p tsconfig.src.json",
-		"fmt": "bun fmt && cd agent && golangci-lint fmt",
+		"fmt": "bun fmt --no-script && cd agent && golangci-lint fmt",
 		"check": "bun run check:ts && bun run agent:lint",
 		"check:ts": "bun fmt --no-script --check && bun lint --max-warnings=0",
 		"check:armada-api": "bun run scripts/check-armada-api.ts",
